@@ -1,11 +1,13 @@
 import { useState } from 'preact/hooks';
+import { groupCsv } from '../core/csv';
 import { CURRENCIES } from '../core/money';
 import { isVpa } from '../core/share';
 import type { Group, Member } from '../core/types';
-import { createGroup, deleteGroup, getState, restoreGroup, uid, updateGroup, updateSettings, upsertMember } from '../state/store';
+import { downloadBlob } from '../lib/receipt';
+import { createGroup, deleteGroup, getState, liveExpenses, restoreGroup, uid, updateGroup, updateSettings, upsertMember } from '../state/store';
 import { Initial } from '../ui/bits';
 import { haptic, toast } from '../ui/feedback';
-import { IconClose, IconPlus, IconTrash } from '../ui/icons';
+import { IconClose, IconDownload, IconPlus, IconTrash } from '../ui/icons';
 import { Sheet } from '../ui/SheetView';
 
 function CurrencyPicker({ value, onChange }: { value: string; onChange: (c: string) => void }) {
@@ -175,6 +177,11 @@ export function GroupSettingsSheet({ group: g, onDone, onDeleted }: { group: Gro
     if (n && n !== g.name) await updateGroup({ ...g, name: n }, `Renamed to ${n}`);
   }
 
+  function exportCsv() {
+    const csv = groupCsv(g, liveExpenses(g.id));
+    downloadBlob(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }), `${g.name}.csv`);
+  }
+
   async function remove() {
     await deleteGroup(g);
     haptic([8, 30, 8]);
@@ -195,6 +202,10 @@ export function GroupSettingsSheet({ group: g, onDone, onDeleted }: { group: Gro
         Group name
       </label>
       <input id="gs-name" class="field" value={name} maxLength={60} onInput={(e) => setName(e.currentTarget.value)} onBlur={rename} onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()} />
+
+      <button type="button" class="btn block" onClick={exportCsv}>
+        <IconDownload size={20} /> Export CSV
+      </button>
 
       <span class="lbl">Currency</span>
       <CurrencyPicker value={g.currency} onChange={(c) => void updateGroup({ ...g, currency: c }, `Currency set to ${c}`)} />
